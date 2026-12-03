@@ -59,17 +59,19 @@
             urls: allowed
           });
         } catch (e) { warn('LINKS_BATCH send failed:', e?.message); }
-        try {
-          await chrome.runtime.sendMessage({
-            type: MSG.TASK_PROGRESS,
-            progress: { current: seen.size, target: target === Infinity ? null : target }
-          });
-        } catch {}
         log(`Iter ${iter}: +${allowed.length} new (total ${seen.size}).`);
       } else {
         consecutiveNoNew++;
         log(`Iter ${iter}: no new (${consecutiveNoNew}/${MAX_NO_NEW}).`);
       }
+
+      // Heartbeat every pass — proves the loop is alive on duplicate-heavy pages.
+      try {
+        await chrome.runtime.sendMessage({
+          type: MSG.TASK_PROGRESS,
+          progress: { current: seen.size, target: target === Infinity ? null : target, pass: iter }
+        });
+      } catch {}
 
       if (seen.size >= target || STATE.cancelled) break;
 

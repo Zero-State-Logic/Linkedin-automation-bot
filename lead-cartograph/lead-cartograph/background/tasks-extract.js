@@ -9,35 +9,47 @@ import {
 } from './orchestrator.js';
 
 // ---------- Shared: handle a LINKS_BATCH from content script ----------
+// Invariant: EVERY call updates the task message, so the popup never sits on a
+// stale "Extracting…" while the run is actually churning through duplicates or
+// hitting a sync error. A frozen-looking label was the whole "it's stuck" bug.
 export async function handleLinksBatch(urls /* string[] */, context) {
-  if (!urls || !urls.length) return;
+  const batch = Array.isArray(urls) ? urls : [];
   const { urls: seen } = await getSeenUrlsCache();
-  const newUrls = urls.filter((u) => !seen.has(u));
-  const localDups = urls.length - newUrls.length;
+  const newUrls = batch.filter((u) => !seen.has(u));
+  const localDups = batch.length - newUrls.length;
 
-  if (newUrls.length === 0) {
-    await mergeTask((t) => ({ skipped: (t.skipped || 0) + localDups }));
-    return;
+  let added = 0;
+  let sheetSkipped = 0;
+  let syncError = null;
+
+  if (newUrls.length > 0) {
+    // Optimistically mark as seen so we don't double-send within the same run.
+    newUrls.forEach((u) => seen.add(u));
+    await setSeenUrlsCache(seen);
+    try {
+      const payload = newUrls.map((u) => ({ profileUrl: u, status: STATUS.PENDING }));
+      const result = await bulkAdd(payload);
+      added = result?.added || 0;
+      sheetSkipped = result?.skipped || 0;
+    } catch (e) {
+      err('bulkAdd failed:', e);
+      syncError = (e.message || 'unknown').slice(0, 80);
+      // Roll the cache back so these URLs are retried instead of silently lost.
+      newUrls.forEach((u) => seen.delete(u));
+      await setSeenUrlsCache(seen);
+    }
   }
 
-  newUrls.forEach((u) => seen.add(u));
-  await setSeenUrlsCache(seen);
-
-  try {
-    const payload = newUrls.map((u) => ({ profileUrl: u, status: STATUS.PENDING }));
-    const result = await bulkAdd(payload);
-    const added = result?.added || 0;
-    const sheetSkipped = result?.skipped || 0;
-    await mergeTask((t) => ({
-      addedToSheet: (t.addedToSheet || 0) + added,
-      skipped: (t.skipped || 0) + sheetSkipped + localDups,
-      message: `${(t.addedToSheet || 0) + added} added · ${(t.skipped || 0) + sheetSkipped + localDups} skipped`
-    }));
-    broadcast({ type: MESSAGES.TASK_PROGRESS, progress: (await getCurrentTask())?.progress });
-  } catch (e) {
-    err('bulkAdd failed:', e);
-    await mergeTask({ message: `Sheet sync failed: ${(e.message || '').slice(0, 60)}` });
-  }
+  await mergeTask((t) => {
+    const addedToSheet = (t.addedToSheet || 0) + added;
+    const skipped = (t.skipped || 0) + sheetSkipped + localDups;
+    const scanned = (t.scanned || 0) + batch.length;
+    const message = syncError
+      ? `⚠ Sheet sync failed: ${syncError}`
+      : `scanned ${scanned} · +${addedToSheet} new · ${skipped} dup`;
+    return { addedToSheet, skipped, scanned, message };
+  });
+  broadcast({ type: MESSAGES.TASK_PROGRESS, progress: (await getCurrentTask())?.progress });
 }
 
 // ---------- Extract: My Connections ----------

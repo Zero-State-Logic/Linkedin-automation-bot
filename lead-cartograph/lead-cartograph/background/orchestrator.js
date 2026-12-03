@@ -218,23 +218,30 @@ export async function profileDelay(extraMultiplier = 1.0) {
 // (collecting 20+ profiles) get killed mid-loop. Using chrome.alarms creates real
 // events that reset the idle timer — the listener for the alarm lives in service-worker.js.
 const KEEPALIVE_ALARM = 'cartograph-keepalive';
+let keepAliveInterval = null;
 
 export function startKeepAlive() {
-  // 0.5 min = 30s, the minimum allowed in unpacked extensions. Fires often enough
-  // to keep the SW from being terminated between iterations.
+  // Belt and suspenders. The 30s alarm alone is marginal — it fires right at
+  // Chrome's ~30s idle-kill threshold, so a long extraction/collection loop can
+  // still lose the race. A second heartbeat makes a real async extension-API
+  // call every 20s, which resets the idle timer well inside that window.
   try {
     chrome.alarms.create(KEEPALIVE_ALARM, { periodInMinutes: 0.5 });
-    log('Keep-alive alarm started.');
   } catch (e) {
     warn('Failed to start keep-alive alarm:', e.message);
   }
+  if (keepAliveInterval) clearInterval(keepAliveInterval);
+  keepAliveInterval = setInterval(() => {
+    // Awaiting any extension API resets the service-worker idle timer.
+    try { chrome.runtime.getPlatformInfo().catch(() => {}); } catch {}
+  }, 20000);
+  log('Keep-alive started (alarm 30s + heartbeat 20s).');
 }
 
 export function stopKeepAlive() {
-  try {
-    chrome.alarms.clear(KEEPALIVE_ALARM);
-    log('Keep-alive alarm stopped.');
-  } catch {}
+  try { chrome.alarms.clear(KEEPALIVE_ALARM); } catch {}
+  if (keepAliveInterval) { clearInterval(keepAliveInterval); keepAliveInterval = null; }
+  log('Keep-alive stopped.');
 }
 
 // ---------- Per-profile timeout wrapper ----------

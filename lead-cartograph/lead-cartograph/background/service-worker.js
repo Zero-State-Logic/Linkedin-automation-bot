@@ -150,12 +150,13 @@ async function cancelTask() {
 
 async function updateProgress(progress) {
   if (!progress) return;
-  await mergeTask((t) => ({
-    progress,
-    message: progress.target
-      ? `${progress.current}/${progress.target} collected${t.addedToSheet ? ` · ${t.addedToSheet} added` : ''}`
-      : `${progress.current} collected${t.addedToSheet ? ` · ${t.addedToSheet} added` : ''}`
-  }));
+  await mergeTask((t) => {
+    const found = progress.current ?? 0;
+    const pass = progress.pass != null ? `pass ${progress.pass} · ` : '';
+    const tgt = progress.target ? `/${progress.target}` : '';
+    const added = t.addedToSheet ? ` · +${t.addedToSheet} new` : '';
+    return { progress, message: `scanning ${pass}${found}${tgt} found${added}` };
+  });
   broadcast({ type: MESSAGES.TASK_PROGRESS, progress });
 }
 

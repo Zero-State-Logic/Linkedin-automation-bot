@@ -69,13 +69,6 @@
           });
         } catch (e) { warn('LINKS_BATCH send failed:', e?.message); }
 
-        try {
-          await chrome.runtime.sendMessage({
-            type: MSG.TASK_PROGRESS,
-            progress: { current: seen.size, target: target === Infinity ? null : target }
-          });
-        } catch {}
-
         log(`Iter ${iter}: +${allowed.length} new (total ${seen.size}).`);
       } else {
         consecutiveNoNew++;
@@ -88,6 +81,15 @@
           consecutiveNoNew = 0;
         }
       }
+
+      // Heartbeat every pass — keeps the popup visibly alive even when a pass
+      // finds only duplicates (the thing that made it look stuck).
+      try {
+        await chrome.runtime.sendMessage({
+          type: MSG.TASK_PROGRESS,
+          progress: { current: seen.size, target: target === Infinity ? null : target, pass: iter }
+        });
+      } catch {}
 
       if (seen.size >= target || STATE.cancelled) break;
       await humanScroll();
