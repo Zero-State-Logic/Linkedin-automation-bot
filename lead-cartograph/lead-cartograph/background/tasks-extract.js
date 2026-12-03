@@ -44,7 +44,9 @@ export async function handleLinksBatch(urls /* string[] */, context) {
 export async function runExtractConnections(task, params) {
   try {
     await mergeTask({ message: 'Opening LinkedIn tab…' });
-    const tab = await openOrFocusTab(LINKEDIN.CONNECTIONS_URL);
+    const tab = await openOrFocusTab(LINKEDIN.CONNECTIONS_URL, {
+      pathMatch: '/mynetwork/invite-connect/connections'
+    });
     await mergeTask({ activeTabId: tab.id, message: 'Waiting for page…' });
     await waitForContentScript(tab.id);
 
@@ -84,7 +86,9 @@ export async function runExtractCapella(task, params) {
       : buildCapellaUrl();
 
     await mergeTask({ message: 'Opening Capella alumni page…' });
-    const tab = await openOrFocusTab(url);
+    const tab = await openOrFocusTab(url, {
+      pathMatch: '/school/capella-university/people'
+    });
     await mergeTask({ activeTabId: tab.id, message: 'Waiting for page…' });
     await waitForContentScript(tab.id);
 

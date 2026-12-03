@@ -18,7 +18,41 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const jitter = (base, spread) => Math.max(100, base + (Math.random() * 2 - 1) * spread);
 
 // ---------- Tab management ----------
-export async function openOrFocusTab(url) {
+
+// The currently active tab, if it's a LinkedIn page we can use. Null otherwise.
+async function getActiveLinkedInTab() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab && /:\/\/([^/]*\.)?linkedin\.com\//.test(tab.url || '')) return tab;
+  } catch {}
+  return null;
+}
+
+// Open the given URL, OR reuse a tab that's already where we need to be.
+// Resolution order:
+//   1. If the active tab is already on the right page (its path contains opts.pathMatch),
+//      use it as-is — no navigation, no new tab. This is the "start from where I am" case.
+//   2. Reuse any existing tab already sitting on the canonical URL.
+//   3. Otherwise open a fresh tab at `url`.
+export async function openOrFocusTab(url, opts = {}) {
+  const { pathMatch } = opts;
+
+  // 1. Already on the right page? Run there.
+  if (pathMatch) {
+    const active = await getActiveLinkedInTab();
+    if (active) {
+      let path = '';
+      try { path = new URL(active.url).pathname; } catch {}
+      if (path.includes(pathMatch)) {
+        log(`Reusing active tab already on ${pathMatch} (tab ${active.id}).`);
+        try { await chrome.windows.update(active.windowId, { focused: true }); } catch {}
+        await chrome.tabs.update(active.id, { active: true });
+        return active;
+      }
+    }
+  }
+
+  // 2. Reuse a tab already on the canonical URL.
   const baseUrl = url.split('?')[0];
   const matches = await chrome.tabs.query({ url: baseUrl + '*' });
   if (matches.length > 0) {
@@ -27,6 +61,8 @@ export async function openOrFocusTab(url) {
     await chrome.tabs.update(tab.id, { active: true });
     return tab;
   }
+
+  // 3. Open a fresh tab.
   return await chrome.tabs.create({ url, active: true });
 }
 
