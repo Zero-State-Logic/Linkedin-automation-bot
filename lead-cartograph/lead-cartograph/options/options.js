@@ -4,6 +4,7 @@ import { testConnection } from '../lib/api.js';
 
 const els = {
   appsScriptUrl: document.getElementById('apps-script-url'),
+  salesnavUrl: document.getElementById('salesnav-url'),
   testBtn: document.getElementById('btn-test'),
   connResult: document.getElementById('conn-result'),
   delayMult: document.getElementById('delay-multiplier'),
@@ -24,6 +25,7 @@ init();
 async function init() {
   const settings = await getAllSettings();
   els.appsScriptUrl.value = settings.appsScriptUrl || '';
+  els.salesnavUrl.value = settings.salesNavSearchUrl || '';
   els.delayMult.value = settings.delayMultiplier;
   els.delayMultVal.textContent = `${parseFloat(settings.delayMultiplier).toFixed(1)}×`;
   els.maxLinks.value = settings.maxLinksPerSession;
@@ -77,6 +79,7 @@ function bindEvents() {
       return;
     }
     await setSetting(STORAGE_KEYS.APPS_SCRIPT_URL, url);
+    await setSetting(STORAGE_KEYS.SALESNAV_SEARCH_URL, els.salesnavUrl.value.trim());
     await setSetting(STORAGE_KEYS.DELAY_MULTIPLIER, parseFloat(els.delayMult.value));
     await setSetting(STORAGE_KEYS.MAX_LINKS_PER_SESSION, parseInt(els.maxLinks.value, 10) || 500);
 

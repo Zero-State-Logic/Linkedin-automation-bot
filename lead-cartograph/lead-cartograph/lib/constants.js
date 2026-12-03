@@ -9,8 +9,12 @@ export const STORAGE_KEYS = {
   LAST_RUN: 'lastRun',                      // { type, count, timestamp, ok }
   CURRENT_TASK: 'currentTask',              // null when idle
   SEEN_URLS_CACHE: 'seenUrlsCache',         // string[]  (normalized)
-  SEEN_URLS_CACHE_AT: 'seenUrlsCacheAt'     // ISO date string
+  SEEN_URLS_CACHE_AT: 'seenUrlsCacheAt',    // ISO date string
+  SALESNAV_SEARCH_URL: 'salesNavSearchUrl'  // user's saved Sales Nav people-search URL
 };
+
+// Second sheet tab that the Sales Navigator source writes into.
+export const SALESNAV_SHEET = 'SalesNav';
 
 export const DEFAULT_SETTINGS = {
   appsScriptUrl: '',
@@ -26,7 +30,8 @@ export const TASK_TYPES = {
   COLLECT_EDUCATION: 'collect_education',
   COLLECT_NAMES: 'collect_names',
   COLLECT_LOCATIONS: 'collect_locations',
-  COLLECT_CONTACT: 'collect_contact'
+  COLLECT_CONTACT: 'collect_contact',
+  EXTRACT_SALESNAV: 'extract_salesnav'
 };
 
 export const TASK_LABELS = {
@@ -36,7 +41,8 @@ export const TASK_LABELS = {
   [TASK_TYPES.COLLECT_EDUCATION]: 'Collect Education',
   [TASK_TYPES.COLLECT_NAMES]: 'Collect Names',
   [TASK_TYPES.COLLECT_LOCATIONS]: 'Collect Locations',
-  [TASK_TYPES.COLLECT_CONTACT]: 'Collect Contact Info'
+  [TASK_TYPES.COLLECT_CONTACT]: 'Collect Contact Info',
+  [TASK_TYPES.EXTRACT_SALESNAV]: 'Extract Sales Navigator'
 };
 
 export const STATUS = {
@@ -61,6 +67,7 @@ export const MESSAGES = {
   CHECK_LOGIN: 'check_login',
   EXTRACT_CONNECTIONS: 'extract_connections',
   EXTRACT_CAPELLA_PAGE_LINKS: 'extract_capella_page_links',
+  EXTRACT_SALESNAV_PAGE_LINKS: 'extract_salesnav_page_links',
   STOP_CONTENT_TASK: 'stop_content_task',
   // service worker <-> content script (collect)
   COLLECT_EDUCATION: 'collect_education',
@@ -69,6 +76,7 @@ export const MESSAGES = {
   COLLECT_CONTACT: 'collect_contact',
   // content -> service worker
   LINKS_BATCH: 'links_batch',
+  SALESNAV_BATCH: 'salesnav_batch',
   CONTENT_TASK_COMPLETE: 'content_task_complete',
   CONTENT_TASK_FAILED: 'content_task_failed'
 };
@@ -78,7 +86,9 @@ export const LINKEDIN = {
   CONNECTIONS_URL: 'https://www.linkedin.com/mynetwork/invite-connect/connections/',
   CAPELLA_PEOPLE_URL: 'https://www.linkedin.com/school/capella-university/people/',
   PROFILE_PATTERN: /linkedin\.com\/in\//i,
-  DETAILS_EDUCATION_SUFFIX: 'details/education/'
+  DETAILS_EDUCATION_SUFFIX: 'details/education/',
+  SALES_SEARCH_PATH: '/sales/search/people',
+  SALES_HOME_URL: 'https://www.linkedin.com/sales/search/people'
 };
 
 // Build the Capella alumni URL with current year range (curYear-1 to curYear+1)

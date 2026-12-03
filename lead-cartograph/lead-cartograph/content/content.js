@@ -68,6 +68,21 @@
             return;
           }
 
+          case MSG.EXTRACT_SALESNAV_PAGE_LINKS: {
+            if (typeof C.runExtractSalesNav !== 'function') {
+              sendResponse({ ok: false, error: 'Sales Nav adapter not loaded on this page.' });
+              return;
+            }
+            const result = await C.runExtractSalesNav(msg.params || {});
+            sendResponse(result);
+            chrome.runtime.sendMessage(
+              result.ok
+                ? { type: MSG.CONTENT_TASK_COMPLETE, context: 'extract_salesnav', collected: result.collected, cancelled: result.cancelled }
+                : { type: MSG.CONTENT_TASK_FAILED, context: 'extract_salesnav', error: result.error }
+            ).catch(() => {});
+            return;
+          }
+
           // Per-profile collector commands. These are short-lived requests that
           // return synchronously (well, after one async DOM read). They do NOT
           // emit CONTENT_TASK_COMPLETE — the orchestrator manages the outer task.

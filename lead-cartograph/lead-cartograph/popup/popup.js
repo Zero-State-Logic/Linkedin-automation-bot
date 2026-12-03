@@ -12,6 +12,8 @@ const els = {
   connAll: document.getElementById('conn-all'),
   capellaCount: document.getElementById('capella-count'),
   capellaAll: document.getElementById('capella-all'),
+  salesnavCount: document.getElementById('salesnav-count'),
+  salesnavAll: document.getElementById('salesnav-all'),
   openSettings: document.getElementById('open-settings'),
   openSheet: document.getElementById('open-sheet'),
   cancelBtn: null  // injected lazily
@@ -61,7 +63,7 @@ function injectCancelButton() {
 }
 
 function bindActions() {
-  for (const [input, allBtn] of [[els.connCount, els.connAll], [els.capellaCount, els.capellaAll]]) {
+  for (const [input, allBtn] of [[els.connCount, els.connAll], [els.capellaCount, els.capellaAll], [els.salesnavCount, els.salesnavAll]]) {
     allBtn.addEventListener('click', () => {
       const active = allBtn.classList.toggle('active');
       if (active) {
@@ -103,6 +105,10 @@ async function handleTaskClick(btn) {
     params.count = els.capellaAll.classList.contains('active')
       ? 'all'
       : (parseInt(els.capellaCount.value, 10) || 500);
+  } else if (taskType === TASK_TYPES.EXTRACT_SALESNAV) {
+    params.count = els.salesnavAll.classList.contains('active')
+      ? 'all'
+      : (parseInt(els.salesnavCount.value, 10) || 500);
   }
 
   const apps = await getSetting(STORAGE_KEYS.APPS_SCRIPT_URL);

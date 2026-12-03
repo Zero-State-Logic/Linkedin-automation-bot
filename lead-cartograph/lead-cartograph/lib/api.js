@@ -9,9 +9,11 @@ async function getEndpoint() {
   return url;
 }
 
-async function post(action, payload = {}) {
+async function post(action, payload = {}, sheet) {
   const endpoint = await getEndpoint();
-  const body = JSON.stringify({ action, ...payload });
+  const bodyObj = { action, ...payload };
+  if (sheet) bodyObj.sheet = sheet; // optional: target a specific sheet tab
+  const body = JSON.stringify(bodyObj);
   // Apps Script web apps require special handling: text/plain avoids CORS preflight
   const resp = await fetch(endpoint, {
     method: 'POST',
@@ -22,9 +24,11 @@ async function post(action, payload = {}) {
   return resp.json();
 }
 
-async function get(action, params = {}) {
+async function get(action, params = {}, sheet) {
   const endpoint = await getEndpoint();
-  const qs = new URLSearchParams({ action, ...params }).toString();
+  const all = { action, ...params };
+  if (sheet) all.sheet = sheet;
+  const qs = new URLSearchParams(all).toString();
   const resp = await fetch(`${endpoint}?${qs}`, { method: 'GET' });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
   return resp.json();
@@ -35,28 +39,28 @@ export async function ping() {
   return get('ping');
 }
 
-export async function addRow(rowData) {
-  return post('addRow', rowData);
+export async function addRow(rowData, sheet) {
+  return post('addRow', rowData, sheet);
 }
 
-export async function bulkAdd(rows) {
-  return post('bulkAdd', { rows });
+export async function bulkAdd(rows, sheet) {
+  return post('bulkAdd', { rows }, sheet);
 }
 
-export async function updateRow(profileUrl, fields, force = false) {
-  return post('updateRow', { profileUrl, fields, force });
+export async function updateRow(profileUrl, fields, force = false, sheet) {
+  return post('updateRow', { profileUrl, fields, force }, sheet);
 }
 
-export async function markStatus(profileUrl, status) {
-  return post('markStatus', { profileUrl, status });
+export async function markStatus(profileUrl, status, sheet) {
+  return post('markStatus', { profileUrl, status }, sheet);
 }
 
-export async function getAllProfileUrls() {
-  return get('getAllProfileUrls');
+export async function getAllProfileUrls(sheet) {
+  return get('getAllProfileUrls', {}, sheet);
 }
 
-export async function getPendingRows(field = 'all') {
-  return get('getPendingRows', { field });
+export async function getPendingRows(field = 'all', sheet) {
+  return get('getPendingRows', { field }, sheet);
 }
 
 // Connectivity check that doesn't throw - returns { ok, message }

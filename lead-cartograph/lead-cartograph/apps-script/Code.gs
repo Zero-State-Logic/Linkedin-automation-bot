@@ -63,14 +63,15 @@ function doPost(e) {
 
 function route_(action, params) {
   try {
+    var sheetName = params.sheet || SHEET_NAME; // optional second tab (e.g. 'SalesNav')
     switch (action) {
       case 'ping':             return json_({ success: true, time: new Date().toISOString() });
-      case 'getAllProfileUrls':return json_(getAllProfileUrls_());
-      case 'getPendingRows':   return json_(getPendingRows_(params.field || 'all'));
-      case 'bulkAdd':          return json_(bulkAdd_(params.rows || []));
-      case 'addRow':           return json_(bulkAdd_([{ profileUrl: params.profileUrl, status: params.status }]));
-      case 'updateRow':        return json_(updateRow_(params.profileUrl, params.fields || {}, !!params.force));
-      case 'markStatus':       return json_(markStatus_(params.profileUrl, params.status));
+      case 'getAllProfileUrls':return json_(getAllProfileUrls_(sheetName));
+      case 'getPendingRows':   return json_(getPendingRows_(params.field || 'all', sheetName));
+      case 'bulkAdd':          return json_(bulkAdd_(params.rows || [], sheetName));
+      case 'addRow':           return json_(bulkAdd_([{ profileUrl: params.profileUrl, status: params.status }], sheetName));
+      case 'updateRow':        return json_(updateRow_(params.profileUrl, params.fields || {}, !!params.force, sheetName));
+      case 'markStatus':       return json_(markStatus_(params.profileUrl, params.status, sheetName));
       default:                 return json_({ success: false, error: 'Unknown action: ' + action });
     }
   } catch (err) {
@@ -86,9 +87,10 @@ function json_(obj) {
 
 /* ------------------------------- sheet helpers --------------------------- */
 
-function sheet_() {
+function sheet_(name) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  name = name || SHEET_NAME;
+  var sh = ss.getSheetByName(name) || ss.insertSheet(name);
   var width = HEADERS.length;
   var firstRow = sh.getRange(1, 1, 1, width).getValues()[0];
   var needsHeader = false;
@@ -134,8 +136,8 @@ function urlRowMap_(values) {
 
 /* --------------------------------- actions ------------------------------- */
 
-function getAllProfileUrls_() {
-  var values = readBody_(sheet_());
+function getAllProfileUrls_(sheetName) {
+  var values = readBody_(sheet_(sheetName));
   var urlCol = col_('Profile URL');
   var urls = [];
   for (var i = 0; i < values.length; i++) {
@@ -144,11 +146,11 @@ function getAllProfileUrls_() {
   return { success: true, urls: urls };
 }
 
-function bulkAdd_(rows) {
+function bulkAdd_(rows, sheetName) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var sh = sheet_();
+    var sh = sheet_(sheetName);
     var existing = urlRowMap_(readBody_(sh));
     var urlCol = col_('Profile URL');
     var statusCol = col_('Status');
@@ -169,6 +171,13 @@ function bulkAdd_(rows) {
       row[urlCol] = n;
       row[statusCol] = (rows[i].status || 'pending');
       row[addedCol] = now;
+      // Any extra fields provided on insert (e.g. name/location from Sales Nav).
+      Object.keys(rows[i]).forEach(function (k) {
+        var h = FIELD_TO_HEADER[k];
+        if (!h || h === 'Profile URL' || h === 'Status') return;
+        var cc = col_(h);
+        if (cc >= 0 && rows[i][k]) row[cc] = rows[i][k];
+      });
       toAppend.push(row);
     }
 
@@ -181,11 +190,11 @@ function bulkAdd_(rows) {
   }
 }
 
-function updateRow_(profileUrl, fields, force) {
+function updateRow_(profileUrl, fields, force, sheetName) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var sh = sheet_();
+    var sh = sheet_(sheetName);
     var n = normUrl_(profileUrl);
     if (!n) return { success: false, error: 'Missing profileUrl' };
 
@@ -224,11 +233,11 @@ function updateRow_(profileUrl, fields, force) {
   }
 }
 
-function markStatus_(profileUrl, status) {
+function markStatus_(profileUrl, status, sheetName) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var sh = sheet_();
+    var sh = sheet_(sheetName);
     var n = normUrl_(profileUrl);
     var rowNum = urlRowMap_(readBody_(sh))[n];
     if (!rowNum) return { success: false, error: 'Row not found' };
@@ -241,8 +250,8 @@ function markStatus_(profileUrl, status) {
 
 // Rows that still need work for `field`. Rejected rows are never re-served, so a
 // non-Capella profile is visited once, not every run.
-function getPendingRows_(field) {
-  var values = readBody_(sheet_());
+function getPendingRows_(field, sheetName) {
+  var values = readBody_(sheet_(sheetName));
   var urlCol = col_('Profile URL');
   var statusCol = col_('Status');
 

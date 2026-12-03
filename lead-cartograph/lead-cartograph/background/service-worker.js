@@ -14,6 +14,7 @@ import {
   runExtractConnections, runExtractCapella, handleLinksBatch
 } from './tasks-extract.js';
 import { runCollectorTask } from './tasks-collect.js';
+import { runExtractSalesNav, handleSalesNavBatch } from './tasks-salesnav.js';
 
 // ---------- MV3 keep-alive listener ----------
 // The alarm itself does nothing, but the EVENT firing keeps the SW from being terminated.
@@ -55,6 +56,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         case MESSAGES.LINKS_BATCH: {
           await handleLinksBatch(msg.urls || [], msg.context);
+          sendResponse({ ok: true });
+          return;
+        }
+        case MESSAGES.SALESNAV_BATCH: {
+          await handleSalesNavBatch(msg.rows || []);
           sendResponse({ ok: true });
           return;
         }
@@ -116,6 +122,8 @@ async function startTask(taskType, params) {
         return await runExtractConnections(task, params);
       case TASK_TYPES.EXTRACT_CAPELLA_PAGE:
         return await runExtractCapella(task, params);
+      case TASK_TYPES.EXTRACT_SALESNAV:
+        return await runExtractSalesNav(task, params);
       case TASK_TYPES.COLLECT_ALL:
       case TASK_TYPES.COLLECT_EDUCATION:
       case TASK_TYPES.COLLECT_NAMES:

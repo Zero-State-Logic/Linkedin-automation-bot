@@ -49,6 +49,7 @@
         "content/utils.js",
         "content/extract-connections.js",
         "content/extract-capella.js",
+        "content/extract-salesnav.js",
         "content/collect-education.js",
         "content/collect-name-headline.js",
         "content/collect-location.js",

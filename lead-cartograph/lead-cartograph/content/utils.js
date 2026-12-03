@@ -11,11 +11,13 @@
     STOP_CONTENT_TASK: 'stop_content_task',
     EXTRACT_CONNECTIONS: 'extract_connections',
     EXTRACT_CAPELLA_PAGE_LINKS: 'extract_capella_page_links',
+    EXTRACT_SALESNAV_PAGE_LINKS: 'extract_salesnav_page_links',
     COLLECT_EDUCATION: 'collect_education',
     COLLECT_NAME_HEADLINE: 'collect_name_headline',
     COLLECT_LOCATION: 'collect_location',
     COLLECT_CONTACT: 'collect_contact',
     LINKS_BATCH: 'links_batch',
+    SALESNAV_BATCH: 'salesnav_batch',
     CONTENT_TASK_COMPLETE: 'content_task_complete',
     CONTENT_TASK_FAILED: 'content_task_failed',
     TASK_PROGRESS: 'task_progress'
@@ -128,6 +130,63 @@
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     await sleep(jitter(700, 200));
+  }
+
+  // ---------- Modest mouse-movement humanization ----------
+  // Honest caveat: synthetic MouseEvents carry isTrusted=false and won't fool
+  // server-side detection. This buys a little, not a lot — the real safety lever
+  // is volume/rate (the caps). Kept here so every adapter can use one click path.
+  function dispatchMouse(el, type, x, y) {
+    try {
+      el.dispatchEvent(new MouseEvent(type, {
+        bubbles: true, cancelable: true, view: window, clientX: x, clientY: y
+      }));
+    } catch {}
+  }
+
+  async function humanMouseTo(el) {
+    if (!el) return;
+    try {
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      const tx = r.left + r.width * (0.3 + Math.random() * 0.4);
+      const ty = r.top + r.height * (0.3 + Math.random() * 0.4);
+      const sx = Math.max(5, tx - (60 + Math.random() * 120));
+      const sy = Math.max(5, ty - (40 + Math.random() * 100));
+      const steps = 8 + Math.floor(Math.random() * 10);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // ease-in-out
+        const x = sx + (tx - sx) * ease + (Math.random() * 2 - 1) * 2;
+        const y = sy + (ty - sy) * ease + (Math.random() * 2 - 1) * 2;
+        const over = (el.ownerDocument || document).elementFromPoint(Math.round(x), Math.round(y));
+        dispatchMouse(over || el, 'mousemove', x, y);
+        await sleep(jitter(18, 10));
+      }
+      dispatchMouse(el, 'mouseover', tx, ty);
+      dispatchMouse(el, 'mousemove', tx, ty);
+    } catch {}
+  }
+
+  // Scroll to, drift the cursor over, then click an element — the one click path.
+  async function humanClick(el) {
+    if (!el) return false;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
+    await sleep(jitter(450, 150));
+    await humanMouseTo(el);
+    await sleep(jitter(130, 60));
+    try {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      dispatchMouse(el, 'mousedown', x, y);
+      await sleep(jitter(60, 30));
+      dispatchMouse(el, 'mouseup', x, y);
+      el.click();
+      return true;
+    } catch {
+      try { el.click(); return true; } catch { return false; }
+    }
   }
 
   // Best-effort: query first matching element among multiple selectors
@@ -259,6 +318,7 @@
     isOnConnectionsPage, isOnCapellaPeoplePage, isOnProfilePage, isOnEducationDetailPage,
     normalizeProfileUrl, getCurrentProfileUrl,
     extractProfileLinks, waitForInitialLinks, humanScroll, scrollIntoView,
+    humanMouseTo, humanClick,
     queryAny, queryAllAny,
     findNameElement,
     stripUsaSuffix,
