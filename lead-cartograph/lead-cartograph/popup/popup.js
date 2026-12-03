@@ -169,9 +169,25 @@ async function refreshStatus() {
 
 async function refreshLastRun() {
   const last = await getLastRun();
-  if (!last) { els.lastRun.textContent = 'never'; return; }
-  const when = new Date(last.timestamp);
-  const ago = timeAgo(when);
+  if (!last) {
+    els.lastRun.textContent = 'never';
+    els.lastRun.style.color = '';
+    els.lastRun.title = '';
+    return;
+  }
+  const ago = timeAgo(new Date(last.timestamp));
+
+  // If the last run failed, show the actual error text — persistently, and in
+  // full on hover — so it can be read without opening DevTools.
+  if (last.ok === false && last.error) {
+    els.lastRun.textContent = `⚠ ${last.error} · ${ago}`;
+    els.lastRun.style.color = '#c0392b';
+    els.lastRun.title = last.error;
+    return;
+  }
+
+  els.lastRun.style.color = '';
+  els.lastRun.title = '';
   const summary = last.addedToSheet !== undefined
     ? `+${last.addedToSheet} · ${last.skipped || 0} dup`
     : '';
