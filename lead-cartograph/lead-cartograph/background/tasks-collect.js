@@ -66,12 +66,13 @@ async function processOneProfile(tabId, profileUrl, actions, isAll) {
       const r = await safeTabSend(tabId, { type: MESSAGES.COLLECT_EDUCATION });
       if (r?.ok) {
         result.education = r.education || '';
-        result._eduIsTarget = r.isTarget;
-        result._eduIsCapella = r.isCapella;
+        if (r.age) result.age = r.age;
         result._eduStatusReason = r.statusReason;
-        log(`Education: "${result.education}" (target=${r.isTarget}, capella=${r.isCapella})`);
-        // Both ALL and standalone Education task should mark rejected if check failed
-        if (r.isCapella === false || r.isTarget === false) {
+        log(`Education: "${result.education}" capella=${r.isCapella} target=${r.isTarget} age=${r.age} (${r.statusReason})`);
+        // Reject ONLY on a positive non-target determination. `undetermined`
+        // (page didn't render, or an error) must never reject — leave the row
+        // pending so a good Capella lead gets another chance next run.
+        if (!r.undetermined && (r.isCapella === false || r.isTarget === false)) {
           result.status = STATUS.REJECTED;
         }
       } else {
@@ -192,7 +193,7 @@ export async function runCollectorTask(task, params) {
 
         // Update sheet — only fill empty cells (server-side default)
         const updateFields = {};
-        ['name', 'headline', 'location', 'email', 'phone', 'education'].forEach((k) => {
+        ['name', 'headline', 'location', 'email', 'phone', 'education', 'age'].forEach((k) => {
           if (result[k] !== undefined && result[k] !== null && result[k] !== '') {
             updateFields[k] = result[k];
           }
